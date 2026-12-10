@@ -61,6 +61,8 @@ The **widget is a library build mounted inside a Shadow DOM**, so TMDB does not 
 
 Cloudflare in front of `www.themoviedb.org` rejects Bun/Node's TLS fingerprint with a challenge ("Just a moment…"). See transparently uses `curl` only for the TMDB proxy, then injects HTML with Bun's `HTMLRewriter`. The runtime image includes curl. Everything else, including the TMDB metadata API and all provider traffic, uses normal `fetch`.
 
+TMDB sometimes escalates to a proof-of-work gateway (the "Checking your browser…" page): a salt, a target SHA-256 digest and a signature, where the client has to find the number whose `sha256(salt + number)` matches and trade it for a pass cookie at `/__gateway/challenge`. The proxy solves that puzzle in-process, keeps the gateway cookies (fingerprint, load-balancer stickiness and the pass) server side, and retries the request once. Concurrent requests share a single solve, and a rejected or unsolvable challenge is passed through as-is.
+
 ---
 
 ## Quick start (Docker Compose)
