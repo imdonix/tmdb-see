@@ -168,8 +168,13 @@ async function solveChallenge(
 
   const headers = new Headers({
     "user-agent": userAgent,
-    accept: "application/json, text/plain, */*",
+    accept: "*/*",
     referer,
+    // The gateway rejects an XHR-shaped request without these, so mimic the
+    // fetch the challenge page itself performs.
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-dest": "empty",
   });
   applyCookies(headers, null);
 

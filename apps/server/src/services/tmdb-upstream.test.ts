@@ -49,6 +49,9 @@ describe("TMDB gateway challenge", () => {
         expect(url.searchParams.get("signature")).toBe("sig");
         expect(url.searchParams.get("number")).toBe(String(solvedNumber()));
         expect(request.headers.get("cookie") ?? "").toContain("t=marker");
+        expect(request.headers.get("sec-fetch-site")).toBe("same-origin");
+        expect(request.headers.get("sec-fetch-mode")).toBe("cors");
+        expect(request.headers.get("sec-fetch-dest")).toBe("empty");
         return Response.json({ cookie: "pass", token: "secret", max_age: 3600 });
       }
       pages += 1;
