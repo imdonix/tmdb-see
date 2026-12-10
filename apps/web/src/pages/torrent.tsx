@@ -8,6 +8,7 @@ import {
   CheckCheck,
   Download,
   ExternalLink,
+  FolderTree,
   Loader2,
   Rocket,
   Server,
@@ -22,6 +23,7 @@ import {
   formatPercent,
   formatSpeed,
   isQbitComplete,
+  mediaSavePlan,
   qbitStateLabel,
 } from "@tmdb-see/shared";
 import {
@@ -96,7 +98,6 @@ export function TorrentPage() {
   });
   const qbit = qbitQuery.data?.torrent ?? null;
 
-  const [target, setTarget] = React.useState<MediaTarget | null>(initialTarget);
   const [targetType, setTargetType] = React.useState<"movie" | "tv">(initialTarget?.type ?? "movie");
   const [targetTitle, setTargetTitle] = React.useState(initialTarget?.title ?? "");
   const [targetYear, setTargetYear] = React.useState(initialTarget?.year ?? "");
@@ -111,12 +112,41 @@ export function TorrentPage() {
   );
   const [aiMatch, setAiMatch] = React.useState<AiMatch | null>(null);
 
+  const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const organizeEnabled =
+    settingsQuery.data !== undefined
+      ? Boolean(settingsQuery.data.qbit.organize && settingsQuery.data.qbit.savePath)
+      : true;
+
   React.useEffect(() => {
-    if (initialTarget) setTarget(initialTarget);
+    if (!initialTarget) return;
+    setTargetType(initialTarget.type);
+    setTargetTitle(initialTarget.title);
+    setTargetYear(initialTarget.year ?? "");
+    setTargetTmdbId(initialTarget.tmdbId ? String(initialTarget.tmdbId) : "");
+    setTargetSeason(initialTarget.season ? String(initialTarget.season) : "");
+    setTargetEpisode(initialTarget.episode ? String(initialTarget.episode) : "");
   }, [initialTarget]);
 
+  function positiveNumber(value: string): number | undefined {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : undefined;
+  }
+
+  const formTarget: MediaTarget | null = targetTitle.trim()
+    ? {
+        type: targetType,
+        tmdbId: Number(targetTmdbId) || 0,
+        title: targetTitle.trim(),
+        year: targetYear.trim() || undefined,
+        season: targetType === "tv" ? positiveNumber(targetSeason) : undefined,
+        episode: targetType === "tv" ? positiveNumber(targetEpisode) : undefined,
+      }
+    : null;
+  const savePlan = formTarget ? mediaSavePlan(formTarget) : null;
+
   const grab = useMutation({
-    mutationFn: () => api.grab(providerId, torrentId, target ?? undefined),
+    mutationFn: () => api.grab(providerId, torrentId, formTarget ?? undefined),
     onSuccess: (result) => {
       toast.success(result.message);
       void queryClient.invalidateQueries({ queryKey: ["qbit-ref", providerId, torrentId] });
@@ -137,18 +167,9 @@ export function TorrentPage() {
   const verify = useMutation({
     mutationFn: async () => {
       if (!torrent) throw new Error("Torrent is not loaded");
-      if (!targetTitle.trim()) throw new Error("Enter the expected movie or series title");
-      const nextTarget: MediaTarget = {
-        type: targetType,
-        tmdbId: Number(targetTmdbId) || 0,
-        title: targetTitle.trim(),
-        year: targetYear.trim() || undefined,
-        season: targetType === "tv" && targetSeason ? Number(targetSeason) : undefined,
-        episode: targetType === "tv" && targetEpisode ? Number(targetEpisode) : undefined,
-      };
-      setTarget(nextTarget);
+      if (!formTarget) throw new Error("Enter the expected movie or series title");
       return api.verifyAi({
-        target: nextTarget,
+        target: formTarget,
         items: [{ id: torrent.id, providerId: torrent.providerId, title: torrent.title, size: torrent.size }],
       });
     },
@@ -366,21 +387,20 @@ export function TorrentPage() {
         </div>
 
         <div className="space-y-4">
-          <Card className={aiMatch?.verified ? "border-emerald-400/25" : aiMatch ? "border-red-400/25" : ""}>
+          <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" /> AI verifier
-                {aiMatch && <AiBadge match={aiMatch} className="ml-auto" />}
+                <FolderTree className="size-4 text-primary" /> Download destination
               </CardTitle>
               <p className="text-xs text-muted-foreground">
-                Ask Ollama whether this release is actually the title you are looking for. Useful for remakes,
-                similarly named films, and ambiguous series releases.
+                Tell See what this release is so qBittorrent saves it in the Jellyfin layout. Leave the
+                title empty to download without organizing.
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1.5">
-                  <Label>Target type</Label>
+                  <Label>Save as</Label>
                   <Select
                     value={targetType}
                     onValueChange={(value) => setTargetType(value as "movie" | "tv")}
@@ -405,14 +425,14 @@ export function TorrentPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>Expected title</Label>
+                <Label>Title</Label>
                 <Input
                   value={targetTitle}
                   onChange={(event) => setTargetTitle(event.target.value)}
                   placeholder="Fight Club"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className={targetType === "tv" ? "grid grid-cols-3 gap-2" : "space-y-1.5"}>
                 <div className="space-y-1.5">
                   <Label>TMDB ID</Label>
                   <Input
@@ -445,7 +465,51 @@ export function TorrentPage() {
                   </>
                 )}
               </div>
-              <Button className="w-full" onClick={() => verify.mutate()} disabled={verify.isPending}>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Library path
+                </div>
+                {savePlan ? (
+                  <div className="mt-1 break-all font-mono text-xs">
+                    {savePlan.relativePath}
+                    {savePlan.rename ? `/${savePlan.rename}` : ""}
+                  </div>
+                ) : (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Fill in the title to organize this download.
+                  </div>
+                )}
+                <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
+                  {targetType === "tv"
+                    ? "Leave Season empty for a multi-season pack (kept at the series root) and Episode empty for a season pack."
+                    : "Movies go to Movies/Title (Year). Series go to TV Shows/Title (Year)/Season 01."}
+                </p>
+                {!organizeEnabled && (
+                  <p className="mt-1.5 text-[10px] leading-relaxed text-amber-600 dark:text-amber-300">
+                    Folder organizing is off. Set a save path and enable it in Settings → Connections.
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className={aiMatch?.verified ? "border-emerald-400/25" : aiMatch ? "border-red-400/25" : ""}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="size-4 text-primary" /> AI verifier
+                {aiMatch && <AiBadge match={aiMatch} className="ml-auto" />}
+              </CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Ask Ollama whether this release is actually the title set above. Useful for remakes,
+                similarly named films, and ambiguous series releases.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button
+                className="w-full"
+                onClick={() => verify.mutate()}
+                disabled={verify.isPending || !formTarget}
+              >
                 {verify.isPending ? <Loader2 className="animate-spin" /> : <CheckCheck />}
                 Check with AI
               </Button>

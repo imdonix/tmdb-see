@@ -19,6 +19,7 @@ import type {
 } from "../providers/types";
 import { publicTorrent } from "../providers/types";
 import { buildQbitTags, torrentFilename } from "../utils/qbit-tags";
+import { mediaSavePlan } from "../utils/naming";
 import { recordEvent } from "./events";
 import { getQbitByRef, addToQbit } from "./qbit";
 import { getPrivateSettings } from "./settings";
@@ -238,7 +239,7 @@ export async function grabTorrent(input: {
   providerId: string;
   torrentId: string;
   target?: MediaTarget;
-}): Promise<{ item: TorrentItem; alreadyInQbit: boolean }> {
+}): Promise<{ item: TorrentItem; alreadyInQbit: boolean; savePath?: string }> {
   const adapter = providerManager.getAdapter(input.providerId);
   if (!adapter) throw new ApiError(404, "Provider not found");
   const torrent = await getInternalTorrent(input.providerId, input.torrentId);
@@ -250,6 +251,7 @@ export async function grabTorrent(input: {
   }
 
   const download = await adapter.download(torrent);
+  const plan = input.target ? mediaSavePlan(input.target) : null;
   const tags = buildQbitTags({
     providerId: input.providerId,
     torrentId: input.torrentId,
@@ -269,10 +271,13 @@ export async function grabTorrent(input: {
     season: input.target?.season,
     episode: input.target?.episode,
     tags,
+    relativeSavePath: plan?.relativePath,
+    rename: plan?.rename,
   });
   recordEvent("success", "download", `Sent ${torrent.title} to qBittorrent`, {
     provider: adapter.name,
     torrentId: torrent.id,
+    path: plan?.relativePath ?? null,
   });
-  return { item: publicTorrent(torrent), alreadyInQbit: false };
+  return { item: publicTorrent(torrent), alreadyInQbit: false, savePath: plan?.relativePath };
 }

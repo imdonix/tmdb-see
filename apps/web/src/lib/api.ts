@@ -119,7 +119,7 @@ export const api = {
       `/torrents/${encodeURIComponent(providerId)}/${encodeURIComponent(torrentId)}`,
     ),
   grab: (providerId: string, torrentId: string, target?: MediaTarget) =>
-    request<{ item: TorrentItem; alreadyInQbit: boolean; message: string }>(
+    request<{ item: TorrentItem; alreadyInQbit: boolean; savePath?: string; message: string }>(
       `/torrents/${encodeURIComponent(providerId)}/${encodeURIComponent(torrentId)}/grab`,
       { method: "POST", body: JSON.stringify({ target }) },
     ),

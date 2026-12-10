@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   joinSavePath,
+  mediaSavePlan,
   movieFolderName,
   movieSavePath,
   seasonFolderName,
@@ -50,5 +51,53 @@ describe("Jellyfin naming", () => {
     expect(joinSavePath("/downloads/", "Movies/Film (2020)")).toBe(
       "/downloads/Movies/Film (2020)",
     );
+  });
+});
+
+describe("library save plans", () => {
+  test("maps a movie to its own folder", () => {
+    expect(
+      mediaSavePlan({ type: "movie", tmdbId: 550, title: "Fight Club", year: "1999" }),
+    ).toEqual({ relativePath: "Movies/Fight Club (1999)" });
+  });
+
+  test("maps a season pack to the season folder", () => {
+    expect(
+      mediaSavePlan({ type: "tv", tmdbId: 2316, title: "The Office", year: "2005", season: 2 }),
+    ).toEqual({ relativePath: "TV Shows/The Office (2005)/Season 02" });
+  });
+
+  test("puts a single episode in its own folder inside the season", () => {
+    expect(
+      mediaSavePlan({
+        type: "tv",
+        tmdbId: 2316,
+        title: "The Office",
+        year: "2005",
+        season: 2,
+        episode: 3,
+      }),
+    ).toEqual({
+      relativePath: "TV Shows/The Office (2005)/Season 02",
+      rename: "The Office (2005) S02E03",
+    });
+  });
+
+  test("keeps multi-season packs at the series root when no season is chosen", () => {
+    expect(
+      mediaSavePlan({ type: "tv", tmdbId: 60574, title: "Mr. Robot", year: "2015" }),
+    ).toEqual({ relativePath: "TV Shows/Mr. Robot (2015)" });
+  });
+
+  test("ignores invalid season and episode numbers", () => {
+    expect(
+      mediaSavePlan({ type: "tv", tmdbId: 1, title: "Show", year: "2020", season: 0, episode: Number.NaN }),
+    ).toEqual({ relativePath: "TV Shows/Show (2020)" });
+  });
+
+  test("sanitizes titles for the filesystem", () => {
+    expect(mediaSavePlan({ type: "movie", tmdbId: 1, title: "Foo/Bar", year: " 2024 " })).toEqual({
+      relativePath: "Movies/Foo Bar (2024)",
+    });
   });
 });

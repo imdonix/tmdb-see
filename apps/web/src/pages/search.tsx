@@ -216,7 +216,7 @@ export function SearchPage() {
   const grab = useMutation({
     mutationFn: (item: TorrentItem) => api.grab(item.providerId, item.id, target ?? undefined),
     onSuccess: (result) => {
-      toast.success(result.alreadyInQbit ? "Already in qBittorrent" : "Sent to qBittorrent");
+      toast.success(result.message);
     },
     onError: (error) => toast.error(errorText(error)),
   });

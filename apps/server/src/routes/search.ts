@@ -49,6 +49,11 @@ searchRoute.post("/torrents/:providerId/:torrentId/grab", async (c) => {
   return c.json({
     item: result.item,
     alreadyInQbit: result.alreadyInQbit,
-    message: result.alreadyInQbit ? "Already in qBittorrent" : "Sent to qBittorrent",
+    savePath: result.savePath,
+    message: result.alreadyInQbit
+      ? "Already in qBittorrent"
+      : result.savePath
+        ? `Sent to qBittorrent → ${result.savePath}`
+        : "Sent to qBittorrent",
   });
 });
