@@ -266,6 +266,8 @@ See sends `contentLayout=NoSubfolder` for movies and season packs, and `contentL
 
 Season-pack upgrades remove individual episode torrents/files before queuing the pack, so the flat pack layout cannot collide with an existing episode folder. If the pack cannot be queued, the removed episodes remain retriable on the next check.
 
+Torrent detail pages (`/torrents/<provider>/<id>`) have a **Download destination** card: pick Movie or Series, enter the title/year (and season/episode for series), and the grab is saved into that layout. Search results that arrive with a target (for example from the TMDB widget) carry the same information automatically, and the grab toast shows the resulting library path. Leave the title empty to add the torrent without organizing it.
+
 ---
 
 ## Dashboard
